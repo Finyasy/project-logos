@@ -16,3 +16,7 @@
 | Isolated arbitrary code execution, multi-agent orchestration | Not enabled |
 
 The implementation is a minimal educational pilot. It has not established the research hypotheses. Its test samples are held out from the search function but reproducible and visible in source. Tests and examples verify correctness against the fixture; they are not statistically significant research results. The proposed architecture in the research specification is intentionally larger than the current package.
+
+## Research protocols
+
+[Decision 001](decisions/001-symbolic-search.md) includes a reproducible budget diagnostic for this release. Its proposals for numerical fitting, residual feedback, grammar expansion and abstraction mining are future experiments.

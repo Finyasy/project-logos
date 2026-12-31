@@ -10,6 +10,11 @@
 
 ## Immediate engineering tickets
 
+Follow [Decision 001](decisions/001-symbolic-search.md) for the controls and evaluation protocol.
+
+- [ ] Record the first eligible candidate separately from the stop reason and total evaluations.
+- [ ] Compare fixed and shuffled enumeration on the finite polynomial census. Add a known-basis least-squares control.
+
 - [ ] Create separate independent evaluator with versioned task templates and private test seeds.
 - [ ] Add random search over the same expression grammar and exact matched budgets.
 - [ ] Implement linear/polynomial regression baseline and richer numerical search.
