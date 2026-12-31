@@ -17,3 +17,14 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run offline tests
         run: PYTHONPATH=src python -m unittest discover -s tests -v
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install '.[research]'
+      - run: python -m unittest discover -s tests -v
+      - run: logos discover --family offgrid --refine --max-evaluations 5

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "project-logos-ai"
-version = "0.0.1"
+version = "0.1.0"
 description = "Experimental executable skill discovery and neuro-symbolic learning."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,3 +19,8 @@ where = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[project.optional-dependencies]
+research = ["numpy>=1.26,<3", "scipy>=1.11,<2"]
+torch = ["torch>=2.2,<3"]
+pysr = ["pysr>=1.5,<3"]
