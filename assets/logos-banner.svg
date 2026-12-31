@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 350" role="img" aria-labelledby="title desc">
+  <title id="title">Project Logos</title>
+  <desc id="desc">Executable intelligence beyond neural weights. A geometric graph depicts composable primitives.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0B1B20"/><stop offset="1" stop-color="#12343A"/></linearGradient>
+    <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0v38" fill="none" stroke="#8FD7CE" stroke-opacity=".08"/></pattern>
+    <linearGradient id="mint" x2="1" y2="1"><stop stop-color="#B5FFE8"/><stop offset="1" stop-color="#2BD2B6"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1200" height="350" rx="24" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="350" rx="24" fill="url(#grid)"/>
+  <g transform="translate(65 70) scale(1.65)">
+    <path d="M64 5 115 34v60l-51 29L13 94V34Z" fill="#10262C" stroke="#458B80" stroke-width="1.5"/>
+    <path d="M64 25 32 80h64L64 25v78M32 80l32-21 32 21" fill="none" stroke="url(#mint)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#C3FFE9" stroke="#10262C" stroke-width="2"><circle cx="64" cy="25" r="5"/><circle cx="32" cy="80" r="5"/><circle cx="96" cy="80" r="5"/><circle cx="64" cy="59" r="5"/><circle cx="64" cy="103" r="5"/></g>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="308" y="80" font-size="20" letter-spacing="5" font-weight="bold" fill="#77E7C7">RESEARCH LAB</text>
+    <text x="302" y="165" font-size="90" letter-spacing="-3" font-weight="bold" fill="#F1FAF8">PROJECT LOGOS</text>
+    <text x="309" y="217" font-size="28" fill="#B1D9D4">Executable intelligence beyond neural weights.</text>
+    <path d="M310 250h790" stroke="#629D94" stroke-opacity=".65"/>
+    <text x="309" y="288" font-size="19" font-weight="bold" letter-spacing="2" fill="#86EACF">DISCOVER  ·  VERIFY  ·  COMPRESS  ·  COMPOSE</text>
+  </g>
+</svg>
