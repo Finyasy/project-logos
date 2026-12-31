@@ -4,12 +4,12 @@
 
 | Field | Value |
 |---|---|
-| Recommended GitHub repository | `project-logos` |
+| GitHub repository | [Finyasy/project-logos](https://github.com/Finyasy/project-logos) |
 | Python package | `logos` (local package; distribution name: `project-logos-ai`, subject to availability) |
 | Owner / research engineer | Bryan Mogendi Bosire |
-| Document version | 0.1.0 — proposed research specification |
-| Date | 31 December 2026 |
-| Status | Pre-implementation; no experimental results claimed |
+| Document version | 0.1.1 — research protocol revision |
+| Original proposal date | 31 December 2026 |
+| Status | v0.0.1 public tutorial implemented. The research hypotheses remain open. |
 | Development target | MacBook Pro M4 Pro, 24 GB unified memory |
 | Suggested license | Apache-2.0 for original code, subject to dependency and dataset licensing review |
 
@@ -17,7 +17,7 @@
 
 **Suggested topics:** `neuro-symbolic-ai`, `program-synthesis`, `symbolic-regression`, `heuristic-learning`, `continual-learning`, `agentic-ai`, `machine-learning`, `knowledge-compression`.
 
-**Naming:** Project Logos is the research name; use `project-logos` as the repository slug. Logos evokes reason, language and formal structure. Alternatives: `logos-lab`, `logos-executable-intelligence`, `logos-neurosymbolic`. Repository, package and trademark availability have not been checked. Do not imply affiliation with other projects using “Logos.”
+**Reading guide.** The [implementation status](implementation_status.md) describes the runnable prototype. Sections 5–11 describe planned capabilities. [Decision 001](decisions/001-symbolic-search.md) records the first budget diagnostic, proposed experimental controls and criteria for adopting new methods. The [original proposal](https://github.com/Finyasy/project-logos/blob/3e3f418554ce76856c8424982dace97e1114c605/docs/research_spec.md) remains available for comparison.
 
 ---
 
@@ -107,6 +107,8 @@ Here both terms are description lengths in bits under a specified coding scheme.
 Kolmogorov complexity is the shortest program that reproduces an object, relative to a reference universal machine. It is generally uncomputable. We therefore report measured representation sizes and achievable trade-offs, never a proof that we have discovered the shortest possible program.
 
 A compact formula that predicts data accurately is not necessarily a lossless compressor of the original file. Lossless regeneration requires all inputs, initial conditions and residual noise, with byte-for-byte validation.
+
+For the first comparison, use AST size plus a separate penalty per independent fitted constant. Compare penalties of 0, 1 and 3 on the same candidate archive. Track precision and storage separately. [Decision 001](decisions/001-symbolic-search.md) specifies parameter counting and the sensitivity analysis.
 
 ### 3.5 A bounded formalization of intelligent behaviour
 
@@ -320,7 +322,7 @@ Locked test generators, secret seeds and private evaluation cases must live outs
 
 ### 7.1 Task and candidate contracts
 
-Use Python 3.11 or 3.12 initially. Design serializable dataclasses and protocols; avoid orchestration libraries in the first version.
+The [current contracts](../src/logos/contracts.py) include `Sample`, `DevelopmentTask`, `Budget` and `QualityGate`. The following interfaces describe a future generalization. Keep the standard-library implementation for the pilot and introduce schema dependencies only when a concrete validation need arises.
 
 ```python
 from dataclasses import dataclass
@@ -367,7 +369,7 @@ class EvalResult:
 
 class Proposer(Protocol):
     def propose(self, task: TaskSpec,
-                feedback: Sequence[EvalResult],
+                feedback: Sequence[Mapping[str, Any]],
                 parents: Sequence[Candidate],
                 budget: Budget) -> Sequence[Candidate]: ...
 
@@ -385,7 +387,7 @@ These are illustrative interfaces; implement schema validation, immutable conten
 
 ### 7.2 Restricted language first
 
-A minimal grammar:
+The proposed grammar extends the current one-variable integer DSL. The illustration uses future variable names such as `x0`. The runnable tutorial accepts `x`.
 
 ```text
 Expr := x0 | x1 | bounded_constant
@@ -398,11 +400,11 @@ Expr := x0 | x1 | bounded_constant
 - AST objects are JSON, parsed using a strict schema and interpreted by a trusted vectorized evaluator; never pass candidate text to Python `eval` or `exec`.
 - Permit only declared variables, finite constants in a bounded range, bounded tree depth and node count. Reject invalid arity and unknown operators.
 - Define valid numerical domains and fail on NaN, infinity, near-zero denominators, invalid logs or overflow. Do not silently redefine mathematics. If protected operators are studied, identify their semantics as part of the benchmark.
-- Canonicalize commutative operations, enforce deterministic serialization and cache candidate hashes. Algebraic simplifications must respect domains.
-- Fit scalar constants on training samples only with a bounded least-squares or derivative-free routine; evaluate candidate structure on development validation samples. Document fitted constants as part of the deployed representation.
+- Normalize commutative operations, serialize deterministically and cache exact duplicates under identical evaluation conditions. Numeric probes may prioritize candidates. Preserve every distinct parameterized structure unless equivalence is established. Evaluate bounded equality saturation only after measuring redundancy and checking domain and floating-point semantics.
+- Fit on training data. Solve coefficients that enter linearly by least squares with bounds where needed. Compare bounded nonlinear optimization with optional automatic differentiation on the remaining parameters. Score structure on development validation. Include the constants in the deployed artifact and report solver cost and failure modes.
 - No unbounded loops, recursion, arbitrary imports, file access or shell commands in v0.1.
 
-Example accepted candidate (answer appears here only as tutorial, not in benchmark prompts):
+Example candidate under the proposed grammar, for documentation only
 
 ```json
 {"op":"add","args":[
@@ -420,7 +422,7 @@ Implement four strategies under the same interface:
 1. **Enumeration:** systematic breadth-by-complexity search; deduplicate equivalent trees.
 2. **Random search:** sample from identical grammar with identical bounds and constant-fitting budget.
 3. **Evolutionary search:** maintain a diverse population, mutate or recombine trees, retain valid elites.
-4. **LLM-guided search:** provide schema, task examples, previous candidates and aggregate development feedback; ask for structured DSL only. A frozen teacher may propose existing methods, so success does not necessarily mean a novel discovery.
+4. **LLM-guided search:** compare scalar training loss against signed training residuals under matched budgets. Send only approved training examples and DSL context. Keep development selection in the controller and locked evaluation separate. See the [feedback example and prompt](decisions/001-symbolic-search.md). A frozen teacher may propose existing methods, so success does not necessarily mean a novel discovery.
 
 Use an archive rather than only a single incumbent because program quality and complexity can trade off. Support a Pareto frontier across deviation, complexity and runtime.
 
@@ -453,7 +455,7 @@ def discover(task, proposer, evaluator, registry, budget, log, gate):
             result = evaluator.evaluate_development(task, candidate)
             budget.record_evaluation(result)
             log.record(task, candidate, result)
-            feedback.append(result)
+            feedback.append(training_feedback_only(task, candidate, result))
             if result.valid:
                 archive = update_pareto_archive(archive, candidate, result)
     selected = select_eligible_best(archive, gate)
@@ -463,7 +465,7 @@ def discover(task, proposer, evaluator, registry, budget, log, gate):
     return skill
 ```
 
-In this pseudocode, the mutable budget tracker is a trusted wrapper around the immutable Budget limits above. Count proposals, rejections, optimizer evaluations, model tokens, runtime and cost; enforce caps before calls and stop on exhaustion. Do not use locked-test performance to tune prompts, choose algorithms, or update the registry.
+The controller supplies the proposer with approved training inputs, filtered feedback and candidate expressions only. The proposer must have no access to validation files or scoring logs. The helper `training_feedback_only` constructs an allowlisted payload from training data. In this pseudocode, the mutable budget tracker is a trusted wrapper around the immutable Budget limits above. Count proposals, rejections, optimizer evaluations, model tokens, runtime and cost; enforce caps before calls and stop on exhaustion. Do not use locked-test performance to tune prompts, choose algorithms, or update the registry.
 
 ### 7.4 Skill registry and memory
 
@@ -508,9 +510,11 @@ Store no credentials or proprietary data in logs. Maintain three memory layers:
 
 Retrieval starts with exact signatures and domain checks; later add similarity retrieval. A retrieved skill is a hypothesis of applicability, not automatic permission to execute. Revalidate under new task contracts. For composition, construct typed acyclic graphs, bound recursion/dependency depth and test composed behavior, not just the individual functions.
 
+For v0.3, expose compatible skills as typed, versioned calls in the grammar. Compare this with a second stage that mines reusable functions from accepted programs through anti-unification. Measure transfer and the cost of storing and executing dependencies. See [Decision 001](decisions/001-symbolic-search.md) for the four comparison arms.
+
 ### 7.5 Safe evaluation, verification and sandboxing
 
-V0.1 uses a restricted interpreter with node, input, output, compute and time limits. This is safer than arbitrary code and also makes complexity measurement straightforward. A separate worker process limits damage from parser or numerical bugs. Reject unexpected data types and oversized inputs. Record resource failures explicitly.
+The current pilot uses a restricted in-process interpreter and checks elapsed time between candidates. The v0.1 design adds a separate worker with enforceable resource limits. Reject unexpected data types and oversized inputs. Record resource failures explicitly.
 
 If v0.2 introduces generated Python:
 
@@ -526,6 +530,8 @@ Formal verification optional: use SymPy simplification and Z3 for bounded suppor
 ## 8. Experimental program
 
 ### Experiment 1 — Mathematical function discovery (first release)
+
+Begin with [the search-order and constant-fitting protocol](decisions/001-symbolic-search.md). The public tutorial recovered the target at candidate position 1,267 in a complete run. The 1,000-candidate run abstained. Record first success, total work, termination reason and the best eligible candidate separately. Use a known-structure diagnostic arm to distinguish poor fitting from incomplete search.
 
 Generate task families with random coefficients and distinct structures: linear, quadratic, polynomial, rational on safe domains, trigonometric, exponential and mixed low-dimensional functions. Include noise and deliberately misspecified grammar cases.
 
@@ -704,9 +710,11 @@ Make plots for accuracy vs. size, convergence vs. evaluation budget, extrapolati
 
 Use CPU first. The 24 GB Mac should be adequate for this pilot; PySR's first setup and Julia compilation may require patience. PyTorch CPU is the default reproducible baseline; optional Metal/MPS can be benchmarked if available. Start local quantized coding models only after measuring their actual memory footprint; use small models or a separately budgeted API if the local model is unsuitable. Avoid running heavy local inference, Julia, containers and training concurrently without checking memory. Pin dependencies after compatibility tests.
 
-Suggested initial limits per run: 1,000 structural candidates, 120 seconds for a small synthetic task, 32 AST nodes, a 4 KB canonical expression cap, bounded constant optimization (e.g., at most 50 residual evaluations per candidate), 3 seeds, and no paid calls by default. These are proposed pilot limits, not guarantees; configuration changes require a recorded reason and new comparison group. The LLM variant should have an explicit user-approved token and spend cap, not open-ended calls.
+For the expanded grammar, proposed experimental limits per run include 1,000 structural candidates, 120 seconds for a small synthetic task, 32 AST nodes, a 4 KB canonical expression cap, bounded constant optimization (e.g., at most 50 residual evaluations per candidate), 3 seeds, and no paid calls by default. These settings are separate from the v0.0.1 demo defaults of 2,000 candidates and 30 seconds. Track residual calls, gradient evaluations, restarts and total wall time separately. Record changes in a new comparison group. The LLM variant should have an explicit user-approved token and spend cap, not open-ended calls.
 
 ## 11. Twelve-week implementation roadmap
+
+The original sequence below estimates effort. The package, test runner, parser and finite enumerator already cover parts of weeks 1–3. Start new work from the [current backlog](roadmap.md).
 
 | Week | Work | Deliverable / learning objective |
 |---|---|---|
@@ -727,25 +735,19 @@ Milestones depend on validated artifacts, not calendar deadlines. If a result fa
 
 ## 12. The first milestone: get a real experiment working
 
-### GitHub setup
+### Run the existing prototype
 
-Create a new personal repository named **project-logos**. Begin private if you want to iterate freely; make public after inspecting the repository and removing secrets. Suggested license: Apache-2.0. Copy this file into `docs/research_spec.md` and add a short README linking to it. Do not initialize a large framework or copy PyBot wholesale.
-
-Locally, after creating the repo:
+Use the repository root of an existing clone. Commit or stash local edits before switching branches. For a first checkout, follow the [README](../README.md).
 
 ```bash
-git clone <your-repository-url>
-cd project-logos
-uv init --lib --python 3.12
-uv add numpy scipy scikit-learn sympy
-uv add --dev pytest hypothesis ruff
-mkdir -p docs experiments configs benchmarks/public
-uv run pytest
+PYTHONPATH=src python -m unittest discover -s tests -v
+PYTHONPATH=src python -m logos demo --seed 42
+PYTHONPATH=src python -m logos skills list
 ```
 
-If the init tool has generated a different package name, deliberately configure `src/logos` packaging in `pyproject.toml` and confirm imports. The commands are a proposed bootstrap sequence and depend on uv being installed and the repository state; they have not been executed.
+The public fixture exercises the existing expression interpreter, search, quality gate and replay. The next milestone adds independent evaluation and baselines.
 
-### First five GitHub issues
+### Original work packages and acceptance criteria
 
 | Issue | Acceptance criteria |
 |---|---|
@@ -755,7 +757,7 @@ If the init tool has generated a different package name, deliberately configure 
 | #4 — Implement bounded program search | Constant fitting, enumeration and random baseline, cached evaluations, explicit failure/stop reasons. |
 | #5 — Verify and persist the first learned skill | Save manifest and canonical AST, load in fresh process, execute offline and produce a machine-readable report. |
 
-### Intended CLI (not yet implemented)
+### Proposed future CLI
 
 ```bash
 logos benchmark generate --suite equations-v01 --seed 42
@@ -780,7 +782,7 @@ The milestone demo uses a tutorial problem with a hidden target during discovery
 
 ## 13. Working together and engineering principles
 
-Bryan is the research engineer and owns design decisions; use ChatGPT/Codex as an implementation, code-review and study partner. For each feature:
+The research engineer owns design decisions. AI coding assistants can support implementation, review and study. Use the following process for each feature.
 
 1. Write a one-page design or architecture decision record.
 2. Agree on the math, constraints, metric, and baseline before coding.
@@ -829,7 +831,7 @@ The following sources informed this specification. Links are for attribution and
 | Local resource pressure / cost | CPU-first and serial execution, explicit search and spending budgets. |
 | Project naming and license | Check namespace, attribution, third-party terms and dependency/data licenses before distribution. |
 
-Open decisions for our first implementation session: select Python version after checking local compatibility; choose standard-library vs vectorized AST interpreter (recommend NumPy); lock the v0.1 grammar/data protocol; select a local optional coding model or API only after the deterministic baseline; choose the repository visibility and license.
+Open decisions include the expanded grammar, the versioned split protocol, the fitting backend after baseline measurements, the optional coding model and the release license.
 
 ## 16. Long-term vision
 
