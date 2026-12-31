@@ -1,22 +1,17 @@
 # Implementation status
 
-**Current version:** 0.0.1 (research bootstrap, implemented, not a completed benchmark study).
+**v0.1.0** is a research pilot. The [measured results](decisions/002-discovery-pilot.md) cover the public synthetic suite.
 
-| Component | Status |
-|---|---|
-| Public project documentation and vector brand | Implemented |
-| Python package and CLI | Implemented |
-| Restricted AST, bounded constants, input and tree limits | Implemented for scalar polynomials |
-| Seeded synthetic tutorial with train/dev/test separation | Implemented; public fixture, not a locked suite |
-| Candidate generation & evaluation | Enumerates bounded integer polynomial forms only |
-| Offline skill persistence and replay | Implemented for accepted JSON expressions |
-| Complex DSL, optimized continuous constants, random/evolutionary search | Planned |
-| LLM proposer, PySR/MLP baselines, grid-world, RL | Planned |
-| Compositional skill memory, transfer and compression experiments | Planned |
-| Isolated arbitrary code execution, multi-agent orchestration | Not enabled |
+| Area | Implemented | Open work |
+|---|---|---|
+| Execution | Bounded JSON arithmetic, unary functions, domain checks, offline replay | Worker isolation and enforced deadlines |
+| Search | Legacy integer enumerator, sparse ordered, shuffled and residual-guided proposals | General tree search and learned proposals |
+| Estimation | Linear and bounded least squares, single-frequency refinement | Autodiff comparison and more nonlinear parameters |
+| Diagnostics | First success, all-trial JSON report, signed training residuals, advisory fingerprints | Equivalence rewriting and a full MDL code |
+| Baselines | Mean, linear, quadratic, optional PyTorch and PySR adapters | Matched-cost independent benchmark |
+| Memory | Hashed JSON files, explicit skill injection, bounded composition, exact subtree mining | Typed multi-input calls, SQLite, anti-unification and transfer study |
+| Validation | Public partitions, separate CSV fitting and frozen-skill scoring | Independent locked suite with private generators |
 
-The implementation is a minimal educational pilot. It has not established the research hypotheses. Its test samples are held out from the search function but reproducible and visible in source. Tests and examples verify correctness against the fixture; they are not statistically significant research results. The proposed architecture in the research specification is intentionally larger than the current package.
+The optional PyTorch and PySR comparisons require separate dependencies. The published pilot dataset excludes both. The project uses no LLM calls and accepts no arbitrary Python programs.
 
-## Research protocols
-
-[Decision 001](decisions/001-symbolic-search.md) includes a reproducible budget diagnostic for this release. Its proposals for numerical fitting, residual feedback, grammar expansion and abstraction mining are future experiments.
+[Original research proposal](https://github.com/Finyasy/project-logos/blob/3e3f418554ce76856c8424982dace97e1114c605/docs/research_spec.md) · [Current specification](research_spec.md) · [Roadmap](roadmap.md)

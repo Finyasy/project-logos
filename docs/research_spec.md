@@ -7,15 +7,17 @@
 | GitHub repository | [Finyasy/project-logos](https://github.com/Finyasy/project-logos) |
 | Python package | `logos` (local package; distribution name: `project-logos-ai`, subject to availability) |
 | Owner / research engineer | Bryan Mogendi Bosire |
-| Document version | 0.1.1 — research protocol revision |
+| Document version | 0.1.2 — discovery pilot |
 | Original proposal date | 31 December 2026 |
-| Status | v0.0.1 public tutorial implemented. The research hypotheses remain open. |
+| Status | v0.1.0 public pilot completed. The research hypotheses remain open. |
 | Development target | MacBook Pro M4 Pro, 24 GB unified memory |
 | Suggested license | Apache-2.0 for original code, subject to dependency and dataset licensing review |
 
 **GitHub description:** An experimental neuro-symbolic learning framework for discovering, verifying, compressing and composing executable skills without retraining the underlying neural model.
 
 **Suggested topics:** `neuro-symbolic-ai`, `program-synthesis`, `symbolic-regression`, `heuristic-learning`, `continual-learning`, `agentic-ai`, `machine-learning`, `knowledge-compression`.
+
+**Pilot update.** [Decision 002](decisions/002-discovery-pilot.md) records the implemented grammar, search order, fitted parameters, negative controls and costs. Use [the experiment guide](../experiments/README.md) for working commands and [implementation status](implementation_status.md) to distinguish implemented features from the design targets below. The original proposal used v0.1 as a research milestone. The software version records a pilot release while independent locked evaluation remains open.
 
 **Reading guide.** The [implementation status](implementation_status.md) describes the runnable prototype. Sections 5–11 describe planned capabilities. [Decision 001](decisions/001-symbolic-search.md) records the first budget diagnostic, proposed experimental controls and criteria for adopting new methods. The [original proposal](https://github.com/Finyasy/project-logos/blob/3e3f418554ce76856c8424982dace97e1114c605/docs/research_spec.md) remains available for comparison.
 
@@ -745,7 +747,7 @@ PYTHONPATH=src python -m logos demo --seed 42
 PYTHONPATH=src python -m logos skills list
 ```
 
-The public fixture exercises the existing expression interpreter, search, quality gate and replay. The next milestone adds independent evaluation and baselines.
+The original public fixture exercises the expression interpreter, search, quality gate and replay. The next milestone adds independent evaluation and baselines.
 
 ### Original work packages and acceptance criteria
 
@@ -757,17 +759,16 @@ The public fixture exercises the existing expression interpreter, search, qualit
 | #4 — Implement bounded program search | Constant fitting, enumeration and random baseline, cached evaluations, explicit failure/stop reasons. |
 | #5 — Verify and persist the first learned skill | Save manifest and canonical AST, load in fresh process, execute offline and produce a machine-readable report. |
 
-### Proposed future CLI
+### Current research commands
 
 ```bash
-logos benchmark generate --suite equations-v01 --seed 42
-logos discover --task demo_quadratic --strategy enumerate --budget 1000
-logos skills list
-logos skills run --id <verified-skill-id> --input '{"x0":7}'
-logos benchmark compare --config configs/equation_v01.toml
+python -m pip install -e '.[research]'
+logos discover --family mixed --strategy residual
+logos compare --family offgrid --refine --report artifacts/comparison.json
+logos census --report artifacts/census.json
 ```
 
-The milestone demo uses a tutorial problem with a hidden target during discovery. If a program for $3x^2+2x+5$ is correctly recovered, its output at x=7 is 166. A locked evaluator can also verify it on unseen values. The CLI must not require a language-model API key or trained neural weights for executing this stored expression.
+A separate investigator can score a frozen expression with `logos assess SKILL_ID holdout.csv`. The input and access controls belong to the investigator.
 
 ### First release definition of done
 

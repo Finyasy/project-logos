@@ -19,41 +19,30 @@ Logos is an experimental neuro-symbolic learning research project. It studies fu
 
 The full [research specification](docs/research_spec.md) defines our hypotheses, proposed architecture, experiments, baselines, safety boundaries and twelve-week roadmap. Read [implementation status](docs/implementation_status.md) for the distinction between executable code and future work.
 
-## First working prototype (v0.0.1)
+## Run v0.1.0
 
-The offline demo searches bounded integer polynomial structures, represented as a restricted expression tree, using separate training and development samples. It promotes eligible skills, stores a content-addressed manifest, then evaluates unseen interpolation and extrapolation points. A fresh process can execute the saved skill using only the standard library.
-
-This pilot is intentionally narrow: it does not yet perform unrestricted program synthesis, LLM-based search, neural distillation, RL or continual-learning experiments. Its public synthetic fixture is not a locked research benchmark.
-
-### Quick start
-
-Python 3.11+ is required. No runtime third-party dependencies or API keys are needed.
+Python 3.11+ runs the original offline demo. The research commands add NumPy and SciPy.
 
 ```bash
 git clone https://github.com/Finyasy/project-logos.git
 cd project-logos
-
-# Local editable install (optional)
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
-
-logos --store artifacts/skills demo
-logos --store artifacts/skills skills list
-# Replace <skill-id> with the ID printed by the demo.
-logos --store artifacts/skills skills run <skill-id> --x 7
+python -m pip install -e '.[research]'
+logos discover --family mixed --report artifacts/mixed.json
+logos discover --family offgrid --refine
+logos compare --family mixed
+logos census
+python -m unittest discover -s tests -v
 ```
 
-Alternatively, without installing the package:
+For the original demo without installing anything, run `PYTHONPATH=src python -m logos demo`.
 
-```bash
-PYTHONPATH=src python -m logos demo
-PYTHONPATH=src python -m unittest discover -s tests -v
-```
+## What Logos found
 
-### Example
+On the public example $2\sin(3x)+x^2$, residual-guided search reached its first eligible expression on proposal 2 across seeds 42, 43 and 44. Ordered enumeration reached it on proposal 55. Both continued to the 100-proposal cap. The bank already contains sine at frequency 3. A second experiment fitted frequency 2.63 using numerical refinement. All methods abstained on the absolute-value example.
 
-The public tutorial demonstrates recovery of a low-degree polynomial from synthetic observations, using a deliberately bounded search space. The demo logs development error and candidate count, saves the expression as JSON, and reports held-out sample RMSE. The generating formula is in the trusted fixture code and is never passed to the search function. A true locked-test protocol will be implemented separately.
+Read the [pilot results and limitations](docs/decisions/002-discovery-pilot.md) or [run your own CSV experiment](experiments/README.md). The current model class consists of sparse sums of at most three terms. General program synthesis, autonomous consolidation and LLM-guided proposals remain research goals.
 
 ## Repository map
 
@@ -68,7 +57,11 @@ project-logos/
 ├── src/logos/
 │   ├── contracts.py        # Typed tasks, samples, candidate and budget
 │   ├── dsl.py              # Restricted, bounded AST interpreter
-│   ├── search.py           # Budgeted polynomial candidate discovery
+│   ├── search.py           # Legacy integer polynomial enumerator
+│   ├── symbolic.py         # Sparse symbolic proposal search
+│   ├── fitting.py          # Coefficients and frequency refinement
+│   ├── skills.py           # Composition and subtree mining
+│   ├── research.py         # Reports and baseline comparison
 │   ├── evaluation.py      # Trusted evaluation metrics
 │   ├── registry.py        # Persistent content-addressed skill store
 │   ├── benchmark.py       # Public synthetic data fixture
@@ -83,8 +76,8 @@ project-logos/
 
 ## Next milestones
 
-1. Expand the restricted grammar and build a genuinely locked task suite.
-2. Add polynomial regression, MLP, PySR and random-search baselines.
+1. Freeze an independently controlled suite of unfamiliar task structures.
+2. Measure fitting cost and deployment footprint across the baseline adapters.
 3. Introduce an optional frozen LLM proposer and bounded evaluation budgets.
 4. Evaluate persistent skills, transfer, composition and compression.
 5. Compare heuristic policy discovery with RL on original simulated environments.
