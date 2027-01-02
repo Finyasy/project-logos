@@ -1,7 +1,9 @@
 """Bounded search over sparse sums of scalar basis functions."""
 
 from dataclasses import asdict, dataclass
+import math
 from itertools import combinations
+from collections import deque
 import random
 import time
 
@@ -11,9 +13,10 @@ from .contracts import Budget, DevelopmentTask, QualityGate
 from .diagnostics import feedback, fingerprint
 from .dsl import Expr, parse
 from .evaluation import rmse
-from .fitting import fit, FitStats
+from .fitting import fit, fit_template, FitStats
+from .routing import select
 from .search import CandidateResult, SearchResult
-from .skills import complexity, compose
+from .skills import complexity, compose, SkillTemplate
 
 STRATEGIES = ("enumerate", "random", "residual")
 
@@ -57,10 +60,43 @@ def rank_by_residual(matrix, y, pending, incumbent):
 
 
 def search(task: DevelopmentTask, strategy="residual", *, seed=42, penalty=1,
-           budget=Budget(100, 30), gate=QualityGate(), skills=(), refine=False) -> Run:
+           budget=Budget(100, 30), gate=QualityGate(), skills=(), refine=False,
+           templates: tuple[SkillTemplate, ...] = (), replay: tuple[Expr, ...] = (),
+           compose_memory=False, stop_first=False, selective=False, noise_threshold: float | None = None,
+           noise_multiplier: float | None = None, robust_factor: float | None = None,
+           robust_templates_only: bool = False, memory_attempts: int | None = None,
+           memory_gap_ratio: float | None = None,
+           soft_screen_multiplier: float | None = None) -> Run:
     if strategy not in STRATEGIES or penalty not in (0, 1, 3):
         raise ValueError("invalid strategy or penalty")
+    if robust_factor is not None and (
+        noise_multiplier is None or not math.isfinite(robust_factor) or robust_factor <= 0
+    ):
+        raise ValueError("robust fitting requires noise estimation and a positive factor")
     start = time.monotonic()
+    if len(replay) > 8 or len(templates) > 128:
+        raise ValueError("memory limit exceeded")
+    queue = deque(("template", t, None) for t in templates)
+    if compose_memory:
+        queue.extend(("composition", t, skill) for t in templates for skill in replay)
+    exact = [("replay", None, skill) for skill in replay]
+    routing = None
+    if (selective or noise_threshold is not None or noise_multiplier is not None
+            or memory_attempts is not None or memory_gap_ratio is not None
+            or soft_screen_multiplier is not None):
+        selected, routing = select(task.train, exact + list(queue),
+                                   noise_threshold=noise_threshold, noise_multiplier=noise_multiplier,
+                                   memory_attempts=memory_attempts, memory_gap_ratio=memory_gap_ratio,
+                                   soft_screen_multiplier=soft_screen_multiplier)
+        queue = deque(selected)
+    else:
+        queue.extend(exact)
+    scale = None
+    if robust_factor is not None:
+        sigma = routing["noise_estimate"]
+        if sigma is not None and sigma >= 0.005:
+            scale = max(0.005, sigma*robust_factor)
+    basis_scale = None if robust_templates_only else scale
     bank = basis(skills)
     x = np.array([s.x for s in task.train], dtype=float)
     y = np.array([s.y for s in task.train], dtype=float)
@@ -87,20 +123,35 @@ def search(task: DevelopmentTask, strategy="residual", *, seed=42, penalty=1,
     trials, stats, signatures = [], FitStats(), {}
     invalid = collisions = 0
     stop = "search_exhausted"
-    while pending:
+    compute = []
+    first_ms = None
+    while queue or pending:
         if len(trials) >= budget.max_evaluations:
             stop = "evaluation_budget"
             break
         if time.monotonic() - start >= budget.max_wall_seconds:
             stop = "wall_budget"
             break
-        ids = (rank_by_residual(matrix, y, pending, incumbent)
-               if strategy == "residual" else next(iter(pending)))
-        del pending[ids]
-        row = {"attempt": len(trials) + 1, "terms": list(ids)}
+        row = {"attempt": len(trials) + 1}
         trials.append(row)
         try:
-            expr = fit(tuple(bank[i] for i in ids), matrix[:, ids], x, y, stats, refine)
+            if queue:
+                kind, template, skill = queue.popleft()
+                row["kind"] = kind
+                if skill is not None:
+                    row["skill"] = skill.content_hash
+                if template is not None:
+                    row.update(pattern=template.pattern, sources=template.sources)
+                    expr = fit_template(template, skill, task.train, stats, scale=scale)
+                else:
+                    expr = skill
+            else:
+                stats.ranking_calls += int(strategy == "residual")
+                ids = (rank_by_residual(matrix, y, pending, incumbent)
+                       if strategy == "residual" else next(iter(pending)))
+                del pending[ids]
+                row.update(kind="basis", terms=list(ids))
+                expr = fit(tuple(bank[i] for i in ids), matrix[:, ids], x, y, stats, refine, scale=basis_scale)
             train, dev = rmse(expr, task.train), rmse(expr, task.dev)
             signature = fingerprint(expr, tuple(s.x for s in task.train[:10]))
             if signature in signatures:
@@ -112,11 +163,12 @@ def search(task: DevelopmentTask, strategy="residual", *, seed=42, penalty=1,
             row.update(train_rmse=train, dev_rmse=dev, nodes=expr.nodes, cost=cost,
                        fitted=complexity(expr, 1)-expr.nodes, eligible=ok,
                        expression=expr.to_dict())
-            if train < lowest_train:
+            if row["kind"] == "basis" and train < lowest_train:
                 lowest_train = train
                 incumbent = (ids, y - np.array([expr.evaluate(s.x) for s in task.train]))
             if ok and first is None:
                 first = len(trials)
+                first_ms = (time.monotonic() - start) * 1000
             # Among acceptable fits prefer simplicity. Otherwise show the lowest dev loss.
             rank = (not ok, cost if ok else dev, dev, cost, expr.content_hash)
             if best_rank is None or rank < best_rank:
@@ -125,9 +177,19 @@ def search(task: DevelopmentTask, strategy="residual", *, seed=42, penalty=1,
         except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:
             row["failure"] = str(exc)
             invalid += 1
+        compute.append(dict(asdict(stats), elapsed_ms=(time.monotonic() - start) * 1000))
+        if stop_first and first is not None:
+            stop = "quality_gate"
+            break
     result = SearchResult(winner, len(trials), invalid, time.monotonic()-start, stop,
                           first is not None, first, "sparse_" + strategy)
-    diagnostics = dict(asdict(stats), probe_matches=collisions, excluded_terms=rejected,
+    diagnostics = dict(asdict(stats), compute=compute, first_success_ms=first_ms,
+                       elapsed_ms=result.elapsed_seconds * 1000, probe_matches=collisions, excluded_terms=rejected,
                        basis=[e.render() for e in bank], penalty=penalty, refine=refine,
                        training_feedback=feedback(task, winner.expression) if winner else None)
+    if robust_factor is not None:
+        diagnostics["robust_fitting"] = dict(factor=robust_factor, scale=scale,
+                                             scope="templates" if robust_templates_only else "all")
+    if routing is not None:
+        diagnostics["routing"] = routing
     return Run(result, trials, diagnostics)

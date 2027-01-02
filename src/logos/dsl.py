@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import hashlib
 import json
 import math
 from typing import Any
@@ -44,6 +43,8 @@ class Expr:
 
     @property
     def content_hash(self) -> str:
+        import hashlib
+
         return hashlib.sha256(self.canonical_bytes()).hexdigest()
 
     def render(self) -> str:

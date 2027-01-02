@@ -14,6 +14,7 @@ from .baselines import baseline
 from .census import census
 from .contracts import Budget, DevelopmentTask, QualityGate
 from .benchmark import Tutorial
+from .skills import skill_templates
 from .suite import fixture, read_samples
 from .symbolic import search, STRATEGIES
 
@@ -35,15 +36,20 @@ def report_model(method, suite, args, registry, *, promote=False):
     row = {"method": method}
     if method in STRATEGIES:
         skills = tuple(registry.load(key) for key in args.skill)
+        templates = ()
+        if args.template_source:
+            if not 2 <= len(set(args.template_source)) <= len(args.template_source) <= 8:
+                raise ValueError("select two to eight template sources with distinct examples")
+            templates = tuple(skill_templates(tuple(registry.load(k) for k in args.template_source)))
         budget = Budget(args.max_evaluations, args.max_wall_seconds)
         run = search(task, method, seed=seed, penalty=args.penalty,
-                     budget=budget, skills=skills, refine=args.refine)
+                     budget=budget, skills=skills, refine=args.refine, templates=templates)
         result = run.search
         row.update(evaluated=result.evaluated, invalid=result.invalid, accepted=result.passed_gate,
                    first_success=result.first_success, stop_reason=result.stop_reason,
                    diagnostics=run.diagnostics, trials=run.trials,
                    search_seconds=result.elapsed_seconds, budget=asdict(budget),
-                   injected_skills=args.skill)
+                   injected_skills=args.skill, template_sources=args.template_source)
         if result.best is None:
             return row
         program = result.best.expression
@@ -113,5 +119,6 @@ def execute(args, registry):
         row.pop("trials", None)
         if "diagnostics" in row:
             row["diagnostics"].pop("basis", None)
+            row["diagnostics"].pop("compute", None)
     print(json.dumps(report, allow_nan=False, indent=2))
     return status

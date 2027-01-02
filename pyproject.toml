@@ -21,6 +21,8 @@ line-length = 100
 target-version = "py311"
 
 [project.optional-dependencies]
+studio = ["streamlit>=1.47,<2", "plotly>=6,<7"]
+plots = ["plotly>=6,<7"]
 research = ["numpy>=1.26,<3", "scipy>=1.11,<2"]
 torch = ["torch>=2.2,<3"]
 pysr = ["pysr>=1.5,<3"]

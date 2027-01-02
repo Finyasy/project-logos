@@ -57,3 +57,44 @@ logos compare --family mixed --extra pysr --report artifacts/pysr.json
 ```
 
 The PyTorch control uses a two-hidden-layer CPU MLP and 500 Adam steps. PySR uses ten iterations of serial symbolic regression. First use may download Julia and compile packages. These external fits have their own training budgets. The symbolic proposal cap only applies to Logos. Record initialization cost separately before comparing speed. Parameter or AST bytes alone exclude deployment dependencies.
+
+## Inspect reusable patterns
+
+Run `logos skills list` and select two to eight development skills. Replace the
+IDs below with their full hashes.
+
+```bash
+logos skills templates ID1 ID2
+logos skills templates ID1 ID2 --value 7
+```
+
+For x² + 1 and x² + 4, the second command proposes x² + 7. An empty array
+means no qualifying pattern was found. The command leaves the registry
+unchanged. See [Decision 003](../docs/decisions/003-skill-templates.md) for
+the matching rules and proposed transfer controls.
+
+## Automatic fitting and public transfer
+
+With the research dependencies installed, use two to eight accepted source
+IDs to mine a template and fit it to new training samples. The CSV example
+uses your own development files. The existing gate controls promotion.
+
+```bash
+logos discover --data train.csv dev.csv --template-source ID1 --template-source ID2 --report artifacts/fit.json
+PYTHONPATH=src python experiments/run_transfer.py
+PYTHONPATH=src python experiments/check_transfer_budget.py
+python experiments/plot_transfer.py
+```
+
+The last command requires the optional `plots` extra. Outputs are replaced
+under `artifacts/transfer_e/`. Save a copy before rerunning to retain previous
+timings. The main run writes summary.json and trace.json. The post-hoc
+control writes sensitivity.json. The plot command builds dashboard.html.
+
+For symbolic methods, diagnostics.compute contains cumulative counters and
+elapsed milliseconds aligned with trials. nonlinear_calls counts optimizer
+residual vectors, ranking_calls counts residual-based proposal decisions,
+and optimizer_steps is null when SciPy lacks callback support. Bounded linear
+iterations are separate. first_success_ms is null on abstention. Search
+time excludes CLI loading and template mining. The transfer report accounts
+for acquisition and mining separately. See the [five-arm results](../docs/selective_results.md) and [Studio instructions](../docs/visualization.md). The original four-arm run remains under `artifacts/transfer/` when available.
