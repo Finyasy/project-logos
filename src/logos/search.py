@@ -25,6 +25,8 @@ class SearchResult:
     elapsed_seconds: float
     stop_reason: str
     passed_gate: bool
+    first_success: int | None = None
+    strategy: str = "bounded_integer_polynomial_enumerator_v1"
 
 
 def polynomial(coefficients: tuple[int, ...]) -> Expr:
@@ -71,6 +73,7 @@ def discover(
     *,
     coefficient_limit: int = 5,
     max_degree: int = 2,
+    trace: list[dict] | None = None,
 ) -> SearchResult:
     """Find an eligible program using only task.train and task.dev.
 
@@ -80,6 +83,7 @@ def discover(
     """
     start = time.monotonic()
     evaluated = invalid = 0
+    first_success = None
     best = None
     best_rank = None
     stop_reason = "search_exhausted"
@@ -94,14 +98,21 @@ def discover(
         try:
             train_error = rmse(expression, task.train)
             dev_error = rmse(expression, task.dev)
-        except ValueError:
+        except ValueError as exc:
+            if trace is not None:
+                trace.append({"attempt": evaluated, "failure": str(exc)})
             invalid += 1
             continue
         eligible = gate.passes(train_error, dev_error)
+        if trace is not None:
+            trace.append({"attempt": evaluated, "train": train_error, "dev": dev_error,
+                          "eligible": eligible})
+        if eligible and first_success is None:
+            first_success = evaluated
         rank = (not eligible, dev_error, expression.nodes, train_error, expression.content_hash)
         if best_rank is None or rank < best_rank:
             best_rank = rank
             best = CandidateResult(expression, train_error, dev_error)
 
     passed = best is not None and gate.passes(best.train_rmse, best.dev_rmse)
-    return SearchResult(best, evaluated, invalid, time.monotonic() - start, stop_reason, passed)
+    return SearchResult(best, evaluated, invalid, time.monotonic() - start, stop_reason, passed, first_success)

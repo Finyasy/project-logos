@@ -50,7 +50,8 @@ class SkillRegistry:
             "train_rmse": best.train_rmse,
             "dev_rmse": best.dev_rmse,
             "gate_max_rmse": gate.max_rmse,
-            "generator": "bounded_integer_polynomial_enumerator_v1",
+            "generator": result.strategy,
+            "first_success": result.first_success,
             "evaluated": result.evaluated,
             "invalid": result.invalid,
         }

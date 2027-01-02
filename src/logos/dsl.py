@@ -3,30 +3,33 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import hashlib
 import json
 import math
 from typing import Any
 
+UNARY = {"sin": math.sin, "cos": math.cos, "exp": math.exp, "log": math.log}
 MAX_NODES = 32
 MAX_DEPTH = 8
 MAX_CONST = 16
 MAX_MAGNITUDE = 1e12
 MAX_ARTIFACT_BYTES = 4096
-ARITIES = {"add": 2, "sub": 2, "mul": 2, "square": 1}
+ARITIES = {"add": 2, "sub": 2, "mul": 2, "square": 1,
+           "div": 2, "sin": 1, "cos": 1, "exp": 1, "log": 1}
 
 
 @dataclass(frozen=True)
 class Expr:
     op: str
     args: tuple[Expr, ...] = ()
-    value: int | None = None
+    value: int | float | None = None
 
     @property
     def nodes(self) -> int:
         return 1 + sum(child.nodes for child in self.args)
 
     def to_dict(self) -> dict[str, Any]:
+        if self.op == "fit":
+            return {"fit": self.value}
         if self.op == "const":
             return {"const": self.value}
         if self.op == "var":
@@ -40,16 +43,20 @@ class Expr:
 
     @property
     def content_hash(self) -> str:
+        import hashlib
+
         return hashlib.sha256(self.canonical_bytes()).hexdigest()
 
     def render(self) -> str:
-        if self.op == "const":
+        if self.op in ("const", "fit"):
             return str(self.value)
         if self.op == "var":
             return "x"
         if self.op == "square":
             return f"({self.args[0].render()})^2"
-        symbols = {"add": "+", "sub": "-", "mul": "*"}
+        if self.op in ("sin", "cos", "exp", "log"):
+            return f"{self.op}({self.args[0].render()})"
+        symbols = {"add": "+", "sub": "-", "mul": "*", "div": "/"}
         return f"({self.args[0].render()} {symbols[self.op]} {self.args[1].render()})"
 
     def evaluate(self, x: float) -> float:
@@ -58,19 +65,27 @@ class Expr:
             raise ValueError("input must be a finite bounded scalar")
 
         def visit(expr: Expr) -> float:
-            if expr.op == "const":
+            if expr.op in ("const", "fit"):
                 result = float(expr.value)  # validated by parse()
             elif expr.op == "var":
                 result = float(x)
-            elif expr.op == "square":
+            elif expr.op in ("square", "sin", "cos", "exp", "log"):
                 a = visit(expr.args[0])
-                result = a * a
+                if expr.op == "log" and a <= 0:
+                    raise ValueError("log domain")
+                if expr.op == "exp" and a > math.log(MAX_MAGNITUDE):
+                    raise ValueError("exp magnitude limit")
+                result = a * a if expr.op == "square" else UNARY[expr.op](a)
             else:
                 a, b = (visit(child) for child in expr.args)
                 if expr.op == "add":
                     result = a + b
                 elif expr.op == "sub":
                     result = a - b
+                elif expr.op == "div":
+                    if abs(b) < 1e-12:
+                        raise ValueError("near-zero denominator")
+                    result = a / b
                 elif expr.op == "mul":
                     result = a * b
                 else:
@@ -94,6 +109,11 @@ def parse(value: Any) -> Expr:
         if type(node) is not dict:
             raise ValueError("each expression node must be an object")
         keys = set(node)
+        if keys == {"fit"}:
+            value = node["fit"]
+            if type(value) not in (int, float) or not -MAX_CONST <= value <= MAX_CONST:
+                raise ValueError("fitted constant outside bounds")
+            return Expr("fit", value=float(value))
         if keys == {"const"}:
             constant = node["const"]
             if type(constant) is not int or abs(constant) > MAX_CONST:

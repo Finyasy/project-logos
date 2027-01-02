@@ -1,3 +1,3 @@
 # Experiment configuration
 
-The bootstrap demo has explicit command-line flags for seed, candidate budget and store path. The next milestone will introduce versioned experiment configurations, pre-declared development/locked splits and matched resource budgets. See `docs/research_spec.md`.
+The pilot uses explicit CLI flags and records its budgets, seed, fitting settings and data fingerprint in research reports. See [experiment instructions](../experiments/README.md) for the repeatable command sequence. Versioned configuration files for locked studies remain planned.
